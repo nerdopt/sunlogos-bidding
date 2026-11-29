@@ -22,7 +22,9 @@ export function useLiveRoom(
       const next = await fetchRoom(code, tokens);
       setRoom(next);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Lost the room");
+      const message = err instanceof Error ? err.message : "Lost the room";
+      if (message === "Room not found" || message === "This evening is over") setRoomState(null);
+      setError(message);
     }
   }, [code, setRoom, tokens.hostToken, tokens.playerToken]);
 

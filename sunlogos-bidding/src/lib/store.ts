@@ -1,4 +1,4 @@
-import { createRoom, tick } from "./game";
+import { createRoom, hostCloseExpired, tick } from "./game";
 import { sql } from "./db";
 import { GameError, type Room } from "./types";
 
@@ -137,6 +137,10 @@ async function writeRoom(key: string, fn: (room: Room) => Room, now: number): Pr
   for (let i = 0; i < 6; i++) {
     const current = await loadRoom(key);
     if (!current) throw new GameError("Room not found", 404);
+    if (hostCloseExpired(current, now)) {
+      await deleteRoom(key);
+      throw new GameError("This evening is over", 404);
+    }
     const expected = current.version;
     const ticked = tick(current, now);
     const next = fn(ticked);
@@ -192,16 +196,32 @@ async function refreshLive(key: string, now: number): Promise<Room> {
     room = await mutateRoom(key, (loaded) => loaded, now);
   }
   const newest = liveSnaps.get(key);
-  if (newest && newest.version > room.version) return newest.room;
-  rememberLive(room, now);
+  if (newest && newest.version > room.version) room = newest.room;
+  else rememberLive(room, now);
+  if (hostCloseExpired(room, now)) {
+    await deleteRoom(key);
+    throw new GameError("This evening is over", 404);
+  }
   return room;
+}
+
+export async function deleteRoom(code: string): Promise<void> {
+  const key = code.toUpperCase();
+  liveSnaps.delete(key);
+  await sql("delete from rooms where code = $1", [key]);
 }
 
 /** One shared read per room, so forty phones do not each take a database connection. */
 export async function loadAndTick(code: string, now = Date.now()): Promise<Room> {
   const key = code.toUpperCase();
   const cached = liveSnaps.get(key);
-  if (cached && cached.expires > now && !timerDue(cached.room, now)) return cached.room;
+  if (cached && cached.expires > now && !timerDue(cached.room, now)) {
+    if (hostCloseExpired(cached.room, now)) {
+      await deleteRoom(key);
+      throw new GameError("This evening is over", 404);
+    }
+    return cached.room;
+  }
   const pending = liveInflight.get(key);
   if (pending) return pending;
   const run = refreshLive(key, now).finally(() => {

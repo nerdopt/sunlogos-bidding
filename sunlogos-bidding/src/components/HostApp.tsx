@@ -5,7 +5,7 @@ import { Atmosphere, Face, SunMark } from "@/components/Atmosphere";
 import { Countdown } from "@/components/Countdown";
 import { useLiveRoom } from "@/hooks/useLiveRoom";
 import { useSelfies } from "@/hooks/useSelfies";
-import { fetchRoom, hostAction, money, phaseLabel, readHostToken, unreadableResponse } from "@/lib/client";
+import { fetchRoom, hostAction, hostKey, money, phaseLabel, readHostToken, unreadableResponse } from "@/lib/client";
 import { actionLanded } from "@/lib/live";
 import { textLang } from "@/lib/text";
 import type { ClientRoom } from "@/lib/types";
@@ -43,6 +43,40 @@ export function HostApp({ code }: { code: string }) {
   }, [upper]);
 
   const { room, error, setRoom } = useLiveRoom(upper, { hostToken });
+
+  useEffect(() => {
+    if (error !== "This evening is over" && error !== "Room not found") return;
+    localStorage.removeItem(hostKey(upper));
+    window.location.replace("/");
+  }, [error, upper]);
+
+  useEffect(() => {
+    const token = readHostToken(upper);
+    if (!token) return;
+    void hostAction(upper, token, { type: "hostResume", clientAt: Date.now() }).then(setRoom).catch((err) => {
+      const message = err instanceof Error ? err.message : "";
+      if (message !== "This evening is over" && message !== "Room not found") return;
+      localStorage.removeItem(hostKey(upper));
+      window.location.replace("/");
+    });
+    const leave = (event: PageTransitionEvent) => {
+      if (event.persisted) return;
+      const current = readHostToken(upper);
+      if (!current) return;
+      void fetch(`/api/rooms/${upper}`, {
+        method: "PATCH",
+        keepalive: true,
+        headers: {
+          accept: "application/json",
+          "content-type": "application/json",
+          "x-host-token": current,
+        },
+        body: JSON.stringify({ type: "hostClose", clientAt: Date.now() }),
+      });
+    };
+    window.addEventListener("pagehide", leave);
+    return () => window.removeEventListener("pagehide", leave);
+  }, [setRoom, upper]);
   const selfieRefs = useMemo(() => {
     if (!room) return [];
     const versionOf = new Map(room.players.map((p) => [p.id, p.photoVersion]));

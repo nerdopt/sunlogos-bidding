@@ -64,6 +64,10 @@ export type Room = {
   tiedIds: string[];
   tieFloor: number;
   lastAward: LastAward | null;
+  /** Server time when the host tab left. A refresh clears it; a real close deletes the room. */
+  hostClosedAt?: number | null;
+  /** Client clock of the newest host page, so a late close cannot overwrite a refresh. */
+  hostResumeClientAt?: number | null;
 };
 
 export type ClientHigh = {

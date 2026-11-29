@@ -5,6 +5,10 @@ import {
   awardWinner,
   breakTie,
   createRoom,
+  HOST_CLOSE_GRACE_MS,
+  hostCloseExpired,
+  hostLeft,
+  hostStillHere,
   joinPlayer,
   MAX_PLAYERS,
   raiseBid,
@@ -185,6 +189,20 @@ test("host can break a tie; first valid open raise wins the raise", () => {
   assert.throws(() => raiseBid(room, ids[0], 31, now + 20_700), /higher than 31/);
   room = raiseBid(room, ids[0], 32, now + 20_800);
   assert.equal(room.currentHigh?.playerId, ids[0]);
+});
+
+test("closing the host tab ends the evening, and a refresh during the grace keeps it", () => {
+  const now = 9_000_000;
+  let { room } = roomWithPlayers(1, now);
+  room = hostLeft(room, now + 10, now + 10);
+  assert.equal(hostCloseExpired(room, now + 1_000), false);
+  room = hostStillHere(room, now + 20, now + 400);
+  assert.equal(room.hostClosedAt, null);
+  room = hostLeft(room, now + 30, now + 600);
+  const stale = hostLeft(room, now + 20, now + 700);
+  assert.equal(stale.hostClosedAt, now + 600);
+  assert.equal(hostCloseExpired(room, now + 600 + HOST_CLOSE_GRACE_MS), true);
+  assert.throws(() => hostStillHere(room, now + 40, now + 600 + HOST_CLOSE_GRACE_MS), /evening is over/);
 });
 
 test("the host starts the countdown separately", () => {

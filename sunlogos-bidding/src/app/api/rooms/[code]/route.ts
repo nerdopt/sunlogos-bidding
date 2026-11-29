@@ -7,13 +7,15 @@ import {
   removeItem,
   reorderItems,
   setStartingMoney,
+  hostLeft,
+  hostStillHere,
   startCountdown,
   startEvening,
   startNextLot,
   toClient,
 } from "@/lib/game";
 import { handleError, header, json } from "@/lib/http";
-import { loadAndTick, mutateRoom } from "@/lib/store";
+import { deleteRoom, loadAndTick, mutateRoom } from "@/lib/store";
 import { GameError, type Room } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -52,7 +54,9 @@ type HostAction =
   | { type: "startNextLot" }
   | { type: "awardWinner" }
   | { type: "breakTie"; playerId: string }
-  | { type: "endSession" };
+  | { type: "endSession" }
+  | { type: "hostClose"; clientAt: number }
+  | { type: "hostResume"; clientAt: number };
 
 export async function PATCH(request: Request, ctx: Ctx) {
   try {
@@ -84,6 +88,10 @@ export async function PATCH(request: Request, ctx: Ctx) {
           return breakTie(current, action.playerId);
         case "endSession":
           return endSession(current);
+        case "hostClose":
+          return hostLeft(current, action.clientAt);
+        case "hostResume":
+          return hostStillHere(current, action.clientAt);
         default:
           throw new GameError("Unknown action");
       }

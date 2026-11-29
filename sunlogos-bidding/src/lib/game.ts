@@ -10,6 +10,8 @@ import {
 } from "./types";
 
 export const SEALED_MS = 20_000;
+/** A reload of the host tab lands inside this window. A closed tab does not. */
+export const HOST_CLOSE_GRACE_MS = 5_000;
 export const TIEBREAK_MS = 15_000;
 export const MAX_PLAYERS = 40;
 export const MAX_ITEMS = 30;
@@ -76,6 +78,26 @@ export function createRoom(now = Date.now()): Room {
     tieFloor: 0,
     lastAward: null,
   };
+}
+
+export function hostCloseExpired(room: Room, now = Date.now()): boolean {
+  return typeof room.hostClosedAt === "number" && now - room.hostClosedAt >= HOST_CLOSE_GRACE_MS;
+}
+
+export function hostLeft(room: Room, clientAt: number, now = Date.now()): Room {
+  const next = clone(tick(room, now));
+  if (!Number.isFinite(clientAt)) throw new GameError("Could not close the evening");
+  if (next.hostResumeClientAt != null && clientAt <= next.hostResumeClientAt) return next;
+  next.hostClosedAt = now;
+  return next;
+}
+
+export function hostStillHere(room: Room, clientAt: number, now = Date.now()): Room {
+  const next = clone(tick(room, now));
+  if (hostCloseExpired(next, now)) throw new GameError("This evening is over", 404);
+  next.hostResumeClientAt = Number.isFinite(clientAt) ? clientAt : now;
+  next.hostClosedAt = null;
+  return next;
 }
 
 export function setStartingMoney(room: Room, amount: number): Room {
