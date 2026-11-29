@@ -273,6 +273,9 @@ export function raiseBid(room: Room, playerId: string, amount: number, now = Dat
   if (!next.eligibleIds.includes(playerId)) {
     throw new GameError("Only players who bid in the sealed round can raise");
   }
+  if (next.currentHigh?.playerId === playerId) {
+    throw new GameError("Wait for someone else to raise");
+  }
   const floor = next.currentHigh?.amount ?? 0;
   requireBidAmount(amount, player.balance, floor);
   next.currentHigh = { playerId, amount };
@@ -506,7 +509,10 @@ export function toClient(room: Room, opts: { hostToken?: string; playerToken?: s
         live.sealedEndsAt !== null &&
         now < live.sealedEndsAt));
   const canRaise =
-    Boolean(youPlayer) && live.phase === "open" && live.eligibleIds.includes(youPlayer!.id);
+    Boolean(youPlayer) &&
+    live.phase === "open" &&
+    live.eligibleIds.includes(youPlayer!.id) &&
+    live.currentHigh?.playerId !== youPlayer!.id;
 
   return {
     code: live.code,

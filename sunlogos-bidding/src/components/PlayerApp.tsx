@@ -286,9 +286,13 @@ export function PlayerApp({ code }: { code: string }) {
         </p>
       )}
 
-      {!you.canBid && !you.canRaise && room.phase === "open" && (
+      {!you.canBid && !you.canRaise && room.phase === "open" && you.balance > 0 && (
         <p className="mt-8 text-center text-cream/50">
-          {you.passed ? "You passed — you cannot raise." : "Only sealed bidders may raise."}
+          {you.youAreHigh
+            ? "Wait for someone else to raise."
+            : you.passed
+              ? "You passed — you cannot raise."
+              : "Only sealed bidders may raise."}
         </p>
       )}
 

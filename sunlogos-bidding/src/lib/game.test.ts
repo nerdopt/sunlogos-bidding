@@ -84,8 +84,30 @@ test("cannot bid above balance; pass cannot raise in open", () => {
   room = tick(room, now + 20_000);
   assert.equal(room.phase, "open");
   assert.throws(() => raiseBid(room, ids[1], 11, now + 20_100), /sealed round/);
-  room = raiseBid(room, ids[0], 12, now + 20_200);
+  assert.throws(() => raiseBid(room, ids[0], 12, now + 20_200), /someone else/);
+  assert.equal(room.currentHigh?.amount, 10);
+});
+
+test("a player who just raised waits until someone else raises", () => {
+  const now = 6_500_000;
+  let { room, ids, tokens } = roomWithPlayers(2, now);
+  room = startCountdown(startEvening(room, now), now);
+  room = submitSealedBid(room, ids[0], 10, false, now + 20);
+  room = submitSealedBid(room, ids[1], 8, false, now + 30);
+  room = tick(room, now + 20_000);
+  assert.equal(room.currentHigh?.playerId, ids[0]);
+  const leader = toClient(room, { playerToken: tokens[0], now: now + 20_100 });
+  const other = toClient(room, { playerToken: tokens[1], now: now + 20_100 });
+  assert.equal(leader.you?.canRaise, false);
+  assert.equal(other.you?.canRaise, true);
+  assert.throws(() => raiseBid(room, ids[0], 11, now + 20_200), /someone else/);
+  room = raiseBid(room, ids[1], 11, now + 20_300);
+  assert.equal(room.currentHigh?.playerId, ids[1]);
+  assert.throws(() => raiseBid(room, ids[1], 12, now + 20_400), /someone else/);
+  room = raiseBid(room, ids[0], 12, now + 20_500);
+  assert.equal(room.currentHigh?.playerId, ids[0]);
   assert.equal(room.currentHigh?.amount, 12);
+  assert.throws(() => raiseBid(room, ids[0], 13, now + 20_600), /someone else/);
 });
 
 test("ties: only tied players re-bid higher until unique high", () => {
@@ -159,7 +181,10 @@ test("host can break a tie; first valid open raise wins the raise", () => {
   assert.equal(room.currentHigh?.playerId, ids[0]);
   room = raiseBid(room, ids[1], 31, now + 20_600);
   assert.equal(room.currentHigh?.playerId, ids[1]);
+  assert.throws(() => raiseBid(room, ids[1], 32, now + 20_650), /someone else/);
   assert.throws(() => raiseBid(room, ids[0], 31, now + 20_700), /higher than 31/);
+  room = raiseBid(room, ids[0], 32, now + 20_800);
+  assert.equal(room.currentHigh?.playerId, ids[0]);
 });
 
 test("the host starts the countdown separately", () => {

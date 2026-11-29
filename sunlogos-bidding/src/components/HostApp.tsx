@@ -300,7 +300,7 @@ function OpenStage({ room, selfies }: { room: ClientRoom; selfies: Record<string
       ) : (
         <p className="mt-10 font-display text-4xl text-cream/50">No standing bid</p>
       )}
-      <p className="mt-6 text-cream/45">{room.eligibleCount} may still raise · first higher bid takes the lead</p>
+      <p className="mt-6 text-cream/45">The leader waits until someone else raises.</p>
     </div>
   );
 }

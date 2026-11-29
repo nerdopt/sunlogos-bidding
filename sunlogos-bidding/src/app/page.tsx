@@ -41,7 +41,7 @@ export default function HomePage() {
         <h1 className="mt-3 max-w-3xl text-6xl leading-[0.9] md:text-8xl">The evening&apos;s lots, live in the room.</h1>
         <p className="mt-6 max-w-xl text-lg text-cream/70">
           Host on the big screen. Players join only by scanning the QR — there is no room code to type. Up to
-          40 people. Sealed bids, then an open floor — first raise wins the lead.
+          40 people. Sealed bids, then an open floor — the leader waits until someone else raises.
         </p>
         {error && <p className="mt-4 text-ember">{error}</p>}
         <div className="mt-10">
